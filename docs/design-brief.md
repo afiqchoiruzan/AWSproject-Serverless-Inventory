@@ -1,5 +1,7 @@
 # Design Brief — Cloud Inventory Management API
 
+**Nama:** Muhammad Afiq Mirza Choiruzan  
+**NIU:** 537942  
 **Mata Kuliah:** Komputasi Awan (AWS Cloud Computing — Individual Project Week 12)  
 **Use Case:** Inventory Management System  
 **Chosen Track:** Track C | Serverless (`Amazon API Gateway + AWS Lambda + Amazon DynamoDB`)

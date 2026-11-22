@@ -2,6 +2,7 @@
 
 Proyek individu mata kuliah Komputasi Awan: perancangan arsitektur solusi cloud dan konfigurasi awal infrastruktur menggunakan **AWS Learner Lab**.
 
+- **Nama / NIU:** Muhammad Afiq Mirza Choiruzan / `537942`
 - **Use Case:** Inventory Management (`InventoryItem`)
 - **Chosen Track:** Track C — Serverless (`Amazon API Gateway + AWS Lambda + Amazon DynamoDB`)
 - **Runtime:** Python 3.12

@@ -1,0 +1,45 @@
+# Cloud Inventory API — AWS Serverless Project (Track C)
+
+Proyek individu mata kuliah Komputasi Awan: perancangan arsitektur solusi cloud dan konfigurasi awal infrastruktur menggunakan **AWS Learner Lab**.
+
+- **Use Case:** Inventory Management (`InventoryItem`)
+- **Chosen Track:** Track C — Serverless (`Amazon API Gateway + AWS Lambda + Amazon DynamoDB`)
+- **Runtime:** Python 3.12
+
+## Struktur Repositori
+
+```text
+.
+├── docs/
+│   ├── design-brief.md       # Design brief (1–2 halaman) & diagram arsitektur
+│   └── deployment-plan.md    # Panduan setup AWS Learner Lab & checklist evidence
+├── evidence/
+│   └── README.md             # Panduan pengumpulan screenshot & output uji konektivitas
+├── src/
+│   └── lambda_function.py    # Starter code AWS Lambda handler (4 operasi CRUD)
+├── tests/
+│   └── test_lambda.py        # Unit test lokal (tanpa koneksi AWS)
+├── requirements.txt
+└── README.md
+```
+
+## Ringkasan Endpoint CRUD
+
+| Operasi | Method & Path | Deskripsi |
+| :--- | :--- | :--- |
+| **Create** | `POST /items` | Menambahkan item inventaris baru |
+| **Read** | `GET /items` / `GET /items/{item_id}` | Mengambil daftar item atau detail 1 item |
+| **Update** | `PUT /items/{item_id}` | Memperbarui stok atau detail item |
+| **Delete** | `DELETE /items/{item_id}` | Menghapus item dari tabel |
+
+## Pengujian Lokal
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Dokumen Terkait
+
+- [Design Brief & Architecture Diagram](docs/design-brief.md)
+- [AWS Learner Lab Deployment Plan](docs/deployment-plan.md)
+- [AWS Evidence Checklist](evidence/README.md)

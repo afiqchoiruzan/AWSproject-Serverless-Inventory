@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# AWS / SAM / Terraform
+.aws-sam/
+*.zip
+.env
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

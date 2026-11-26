@@ -1,0 +1,112 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Track C Serverless Inventory Management System (Amazon S3 Static Frontend +
+  AWS Lambda Function URL + Amazon DynamoDB). Designed for AWS Learner Lab
+  using an existing LabRole (no IAM::Role creation).
+
+Parameters:
+  LabRoleArn:
+    Type: String
+    Description: ARN of the existing AWS Learner Lab execution role (LabRole).
+  TableName:
+    Type: String
+    Default: InventoryItems
+  FrontendBucketName:
+    Type: String
+    Default: inventory-ui-537942-2505
+
+Resources:
+  InventoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: item_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: item_id
+          KeyType: HASH
+
+  InventoryCrudFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: inventory-crud-fn
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !Ref LabRoleArn
+      Timeout: 15
+      MemorySize: 128
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref InventoryTable
+      Code:
+        ZipFile: |
+          import json
+          def lambda_handler(event, context):
+              return {"statusCode": 200, "body": json.dumps({"message": "Deploy src/lambda_function.py via CLI or Console."})}
+
+  InventoryFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt InventoryCrudFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+        AllowHeaders:
+          - content-type
+
+  InventoryFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref InventoryCrudFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  InventoryFunctionInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref InventoryCrudFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref FrontendBucketName
+      WebsiteConfiguration:
+        IndexDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        IgnorePublicAcls: false
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicReadGetObject
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+
+Outputs:
+  DynamoDBTableName:
+    Value: !Ref InventoryTable
+  LambdaFunctionUrl:
+    Value: !GetAtt InventoryFunctionUrl.FunctionUrl
+  S3WebsiteUrl:
+    Value: !GetAtt FrontendBucket.WebsiteURL

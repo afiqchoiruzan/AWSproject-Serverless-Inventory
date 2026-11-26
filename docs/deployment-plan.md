@@ -48,7 +48,13 @@ Panduan ini disusun untuk melakukan provisioning infrastruktur awal di **AWS Lea
    - `PUT /items/{item_id}`
    - `DELETE /items/{item_id}`
 4. Gunakan stage `$default` (auto-deploy aktif) dan klik **Create**.
-5. Catat **Invoke URL** (contoh: `https://abc123xyz.execute-api.us-east-1.amazonaws.com`).
+5. **Aktifkan CORS (agar frontend S3 bisa memanggil API):**
+   - Buka menu **CORS** di API Gateway `inventory-api` → **Configure**.
+   - `Access-Control-Allow-Origin`: `*`
+   - `Access-Control-Allow-Methods`: `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS`
+   - `Access-Control-Allow-Headers`: `Content-Type`
+   - Klik **Save**.
+6. Catat **Invoke URL** (contoh: `https://abc123xyz.execute-api.us-east-1.amazonaws.com`).
 
 ## Tahap 5 — Pengujian End-to-End (`curl`)
 
@@ -72,3 +78,26 @@ curl -i -X PUT "<INVOKE_URL>/items/INV-002" \
 # 4. Delete
 curl -i -X DELETE "<INVOKE_URL>/items/INV-002"
 ```
+
+## Tahap 6 — Host Frontend Statis di Amazon S3
+1. Buka layanan **S3** → **Create bucket**:
+   - **Bucket name:** unik secara global (mis. `inventory-ui-537942`).
+   - Pada **Block Public Access settings for this bucket**, hilangkan centang **Block all public access** (dan centang konfirmasi di bawahnya) agar website statis bisa dibuka publik.
+2. Upload file [`frontend/index.html`](../frontend/index.html) ke dalam bucket tersebut.
+3. Buka tab **Properties** → gulir ke **Static website hosting** → **Edit** → **Enable**, isi **Index document:** `index.html`, lalu **Save changes**.
+4. Buka tab **Permissions** → **Bucket policy** → **Edit**, tempel policy berikut (ganti `<NAMA-BUCKET>` dengan nama bucket Anda):
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Sid": "PublicReadGetObject",
+         "Effect": "Allow",
+         "Principal": "*",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::<NAMA-BUCKET>/*"
+       }
+     ]
+   }
+   ```
+5. Buka **Bucket website endpoint** dari tab **Properties**, tempel **Invoke URL** API Gateway Anda ke kolom input di halaman web, lalu uji Create/Read/Update/Delete langsung dari browser!

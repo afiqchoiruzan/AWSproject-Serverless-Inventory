@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Inventory Manager — AWS Serverless</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 920px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+    h1 { margin: 0 0 4px; font-size: 1.4rem; }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    label { display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; flex: 1; min-width: 140px; }
+    input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+    button { padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #fff; background: var(--primary); }
+    button.secondary { background: #475569; }
+    button.danger { background: var(--danger); padding: 6px 10px; font-size: 0.8rem; }
+    button.edit { background: #0284c7; padding: 6px 10px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    #status { font-size: 0.85rem; margin-top: 8px; color: var(--muted); }
+    #status.ok { color: var(--success); }
+    #status.err { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Cloud Inventory Manager</h1>
+      <p class="sub">Frontend statis di Amazon S3 terhubung ke API Gateway + AWS Lambda + DynamoDB</p>
+      <div class="row" style="margin-top: 12px;">
+        <label style="flex: 3;">
+          API Gateway Invoke URL
+          <input id="apiUrl" type="url" placeholder="https://xxxxxxxxxx.execute-api.us-east-1.amazonaws.com" />
+        </label>
+        <button class="secondary" onclick="loadItems()">Muat Data (GET)</button>
+      </div>
+      <div id="status">Masukkan Invoke URL API Gateway lalu klik Muat Data.</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin: 0 0 12px; font-size: 1.05rem;">Tambah Item Baru (POST /items)</h2>
+      <form id="createForm" class="row">
+        <label>ID Barang <input id="itemId" placeholder="INV-001" required /></label>
+        <label>Nama <input id="itemName" placeholder="Wireless Mouse" required /></label>
+        <label>Kategori <input id="itemCat" placeholder="Electronics" value="General" /></label>
+        <label>Stok <input id="itemQty" type="number" min="0" value="10" required /></label>
+        <label>Harga (Rp) <input id="itemPrice" type="number" min="0" value="150000" required /></label>
+        <button type="submit">Simpan</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 style="margin: 0 0 8px; font-size: 1.05rem;">Daftar Inventaris</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Nama</th><th>Kategori</th><th>Stok</th><th>Harga</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="itemsBody">
+          <tr><td colspan="6" style="color: var(--muted);">Belum ada data dimuat.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const apiInput = document.getElementById("apiUrl");
+    const statusEl = document.getElementById("status");
+    const bodyEl = document.getElementById("itemsBody");
+
+    apiInput.value = localStorage.getItem("inventory_api_url") || "";
+
+    function getBaseUrl() {
+      const url = apiInput.value.trim().replace(/\/+$/, "");
+      if (!url) throw new Error("API Gateway Invoke URL belum diisi.");
+      localStorage.setItem("inventory_api_url", url);
+      return url;
+    }
+
+    function setStatus(msg, type = "") {
+      statusEl.textContent = msg;
+      statusEl.className = type;
+    }
+
+    async function loadItems() {
+      try {
+        const res = await fetch(`${getBaseUrl()}/items`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal memuat data");
+        renderTable(data.items || []);
+        setStatus(`Berhasil memuat ${data.count ?? 0} item.`, "ok");
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    }
+
+    function renderTable(items) {
+      if (!items.length) {
+        bodyEl.innerHTML = '<tr><td colspan="6" style="color: var(--muted);">Tabel masih kosong.</td></tr>';
+        return;
+      }
+      bodyEl.innerHTML = items.map(item => `
+        <tr>
+          <td><code>${item.item_id}</code></td>
+          <td>${item.name}</td>
+          <td>${item.category}</td>
+          <td>${item.quantity}</td>
+          <td>Rp ${Number(item.unit_price || 0).toLocaleString("id-ID")}</td>
+          <td style="display:flex; gap:6px;">
+            <button class="edit" onclick="updateQty('${item.item_id}', ${item.quantity})">Ubah Stok</button>
+            <button class="danger" onclick="deleteItem('${item.item_id}')">Hapus</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("createForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const payload = {
+          item_id: document.getElementById("itemId").value.trim(),
+          name: document.getElementById("itemName").value.trim(),
+          category: document.getElementById("itemCat").value.trim() || "General",
+          quantity: Number(document.getElementById("itemQty").value),
+          unit_price: Number(document.getElementById("itemPrice").value),
+        };
+        const res = await fetch(`${getBaseUrl()}/items`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal menambah item");
+        e.target.reset();
+        setStatus(`Item ${payload.item_id} ditambahkan.`, "ok");
+        await loadItems();
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    });
+
+    async function updateQty(id, currentQty) {
+      const next = prompt(`Masukkan stok baru untuk ${id}:`, currentQty);
+      if (next === null) return;
+      try {
+        const res = await fetch(`${getBaseUrl()}/items/${encodeURIComponent(id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ quantity: Number(next) }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal memperbarui stok");
+        setStatus(`Stok ${id} diperbarui.`, "ok");
+        await loadItems();
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm(`Hapus item ${id}?`)) return;
+      try {
+        const res = await fetch(`${getBaseUrl()}/items/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal menghapus item");
+        setStatus(`Item ${id} dihapus.`, "ok");
+        await loadItems();
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+    }
+  </script>
+</body>
+</html>

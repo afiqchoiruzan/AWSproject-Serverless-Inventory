@@ -1,0 +1,29 @@
+=== AWS Connectivity & CRUD Verification Output (2026-11-26) ===
+Account ID : 250501815414 (us-east-1)
+DynamoDB   : InventoryItems (ACTIVE, PK: item_id, PAY_PER_REQUEST)
+Lambda     : inventory-crud-fn (python3.12, Role: arn:aws:iam::250501815414:role/LabRole)
+Endpoint   : https://s2s3kxl3qd5qcspdq37d4pz5da0vcxwk.lambda-url.us-east-1.on.aws
+S3 Web UI  : http://inventory-ui-537942-2505.s3-website-us-east-1.amazonaws.com
+
+--- 1. POST /items ---
+{"message": "Item created", "item": {"item_id": "INV-002", "name": "Mechanical Keyboard", "category": "Electronics", "quantity": 5, "unit_price": 650000, "updated_at": "2026-11-26T12:19:18.545952+00:00"}}
+
+--- 2. GET /items ---
+{"count": 2, "items": [{"updated_at": "2026-11-26T12:11:31.641501+00:00", "unit_price": 250000, "category": "Accessories", "quantity": 15, "name": "USB-C Hub", "item_id": "INV-001"}, {"category": "Electronics", "updated_at": "2026-11-26T12:19:18.545952+00:00", "quantity": 5, "unit_price": 650000, "item_id": "INV-002", "name": "Mechanical Keyboard"}]}
+
+--- 3. GET /items/INV-002 ---
+{"item": {"category": "Electronics", "updated_at": "2026-11-26T12:19:18.545952+00:00", "quantity": 5, "unit_price": 650000, "item_id": "INV-002", "name": "Mechanical Keyboard"}}
+
+--- 4. PUT /items/INV-002 ---
+{"message": "Item updated", "item": {"quantity": 12, "item_id": "INV-002", "updated_at": "2026-11-26T12:19:19.646287+00:00", "unit_price": 650000, "name": "Mechanical Keyboard", "category": "Electronics"}}
+
+--- 5. DELETE /items/INV-002 ---
+{"message": "Item 'INV-002' deleted."}
+
+--- 6. CloudWatch Logs (/aws/lambda/inventory-crud-fn) ---
+2026-11-26T12:11:31 REPORT RequestId: eb9eda21-3ac5-4dd6-8508-d724c770e90e Duration: 2783.58 ms Memory Size: 128 MB Max Memory Used: 90 MB
+2026-11-26T12:19:18 REPORT RequestId: d740746a-5e93-4f18-bbaa-2ad9394e24c2 Duration: 2817.79 ms Memory Size: 128 MB Max Memory Used: 90 MB
+2026-11-26T12:19:19 REPORT RequestId: 1a217f70-ec48-4e37-a5a1-300c30e1602f Duration: 303.15 ms  Memory Size: 128 MB Max Memory Used: 90 MB
+2026-11-26T12:19:19 REPORT RequestId: f64704d6-590d-4e79-aadd-723520f509df Duration: 286.76 ms  Memory Size: 128 MB Max Memory Used: 90 MB
+2026-11-26T12:19:19 REPORT RequestId: e1288d7d-de77-4e3f-b5ee-387ae9eae60e Duration: 315.12 ms  Memory Size: 128 MB Max Memory Used: 90 MB
+2026-11-26T12:19:23 REPORT RequestId: 0c432867-2665-444d-a048-facc7f21435f Duration: 284.95 ms  Memory Size: 128 MB Max Memory Used: 90 MB

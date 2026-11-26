@@ -15,8 +15,6 @@ from botocore.exceptions import ClientError
 TABLE_NAME = os.environ.get("TABLE_NAME", "InventoryItems")
 _DEFAULT_HEADERS = {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
 }
 
 
@@ -52,6 +50,11 @@ def _extract_method_and_id(event: dict[str, Any]) -> tuple[str, str | None]:
     ).upper()
     path_params = event.get("pathParameters") or {}
     item_id = path_params.get("item_id") or path_params.get("id")
+    if not item_id:
+        raw_path = (event.get("rawPath") or event.get("path") or "").strip("/")
+        parts = raw_path.split("/")
+        if len(parts) >= 2 and parts[0] == "items":
+            item_id = parts[1]
     return method, item_id
 
 

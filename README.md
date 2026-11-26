@@ -3,21 +3,29 @@
 Proyek individu mata kuliah Komputasi Awan: perancangan arsitektur solusi cloud dan konfigurasi awal infrastruktur menggunakan **AWS Learner Lab**.
 
 - **Nama / NIU:** Muhammad Afiq Mirza Choiruzan / `537942`
+- **GitHub Repository:** https://github.com/afiqchoiruzan/AWSproject-Serverless-Inventory
 - **Use Case:** Inventory Management (`InventoryItem`)
-- **Chosen Track:** Track C — Serverless (`Amazon API Gateway + AWS Lambda + Amazon DynamoDB`)
+- **Chosen Track:** Track C — Serverless (`Amazon S3 + Amazon API Gateway + AWS Lambda + Amazon DynamoDB`)
 - **Runtime:** Python 3.12
+
+## Arsitektur Solusi (Track C — Serverless)
+
+![Architecture Diagram — Track C Serverless Inventory Management API](docs/architecture-diagram.jpg)
 
 ## Struktur Repositori
 
 ```text
 .
 ├── docs/
-│   ├── design-brief.md       # Design brief (1–2 halaman) & diagram arsitektur
-│   └── deployment-plan.md    # Panduan setup AWS Learner Lab & checklist evidence
+│   ├── architecture-diagram.jpg # Diagram arsitektur solusi
+│   ├── design-brief.md          # Design brief (1–2 halaman) & diagram arsitektur
+│   └── deployment-plan.md       # Panduan setup AWS Learner Lab & checklist evidence
 ├── evidence/
-│   └── README.md             # Panduan pengumpulan screenshot & output uji konektivitas
+│   └── README.md                # Panduan pengumpulan screenshot & output uji konektivitas
+├── frontend/
+│   └── index.html               # Web UI statis untuk di-host di Amazon S3
 ├── src/
-│   └── lambda_function.py    # Starter code AWS Lambda handler (4 operasi CRUD)
+│   └── lambda_function.py       # Starter code AWS Lambda handler (4 operasi CRUD)
 ├── tests/
 │   └── test_lambda.py        # Unit test lokal (tanpa koneksi AWS)
 ├── requirements.txt

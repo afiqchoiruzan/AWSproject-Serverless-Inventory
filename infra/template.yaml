@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Track C Serverless Inventory Management System (Amazon S3 Static Frontend +
-  AWS Lambda Function URL + Amazon DynamoDB). Designed for AWS Learner Lab
-  using an existing LabRole (no IAM::Role creation).
+  As-Built Track C Serverless Inventory Management System (Amazon S3 Static
+  Frontend + AWS Lambda Function URL + AWS Lambda Python 3.12 + Amazon DynamoDB).
+  Uses existing AWS Learner Lab role (LabRole) with zero IAM::Role creation.
 
 Parameters:
   LabRoleArn:
@@ -14,6 +14,11 @@ Parameters:
   FrontendBucketName:
     Type: String
     Default: inventory-ui-537942-2505
+  ApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Optional X-API-Key secret for protecting POST/PUT/DELETE endpoints.
 
 Resources:
   InventoryTable:
@@ -40,11 +45,12 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref InventoryTable
+          API_KEY: !Ref ApiKey
       Code:
         ZipFile: |
           import json
           def lambda_handler(event, context):
-              return {"statusCode": 200, "body": json.dumps({"message": "Deploy src/lambda_function.py via CLI or Console."})}
+              return {"statusCode": 200, "body": json.dumps({"message": "Deploy src/lambda_function.py via scripts/deploy.sh"})}
 
   InventoryFunctionUrl:
     Type: AWS::Lambda::Url
@@ -61,6 +67,7 @@ Resources:
           - DELETE
         AllowHeaders:
           - content-type
+          - x-api-key
 
   InventoryFunctionUrlPermission:
     Type: AWS::Lambda::Permission

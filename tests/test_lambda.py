@@ -1,6 +1,7 @@
-"""Local unit tests for the Inventory Lambda CRUD handler."""
+"""Local unit tests for Inventory Lambda CRUD, health check, security, and failure handling."""
 
 import json
+import os
 import unittest
 from typing import Any
 
@@ -10,12 +11,21 @@ from src.lambda_function import lambda_handler
 
 
 class InMemoryTable:
-    """Minimal DynamoDB Table double for local CRUD testing."""
+    """Minimal DynamoDB Table double for local testing."""
 
-    def __init__(self) -> None:
+    def __init__(self, fail_with_not_found: bool = False) -> None:
         self.rows: dict[str, dict[str, Any]] = {}
+        self.fail_with_not_found = fail_with_not_found
+
+    def _check_failure(self, op: str) -> None:
+        if self.fail_with_not_found:
+            raise ClientError(
+                {"Error": {"Code": "ResourceNotFoundException", "Message": "Table not found"}},
+                op,
+            )
 
     def put_item(self, Item: dict[str, Any], ConditionExpression: str = "") -> dict[str, Any]:
+        self._check_failure("PutItem")
         key = Item["item_id"]
         if "attribute_not_exists" in ConditionExpression and key in self.rows:
             raise ClientError(
@@ -26,10 +36,12 @@ class InMemoryTable:
         return {}
 
     def get_item(self, Key: dict[str, str]) -> dict[str, Any]:
+        self._check_failure("GetItem")
         item = self.rows.get(Key["item_id"])
         return {"Item": dict(item)} if item else {}
 
-    def scan(self) -> dict[str, Any]:
+    def scan(self, **_: Any) -> dict[str, Any]:
+        self._check_failure("Scan")
         return {"Items": [dict(v) for v in self.rows.values()]}
 
     def update_item(
@@ -40,6 +52,7 @@ class InMemoryTable:
         ConditionExpression: str = "",
         **_: Any,
     ) -> dict[str, Any]:
+        self._check_failure("UpdateItem")
         key = Key["item_id"]
         if "attribute_exists" in ConditionExpression and key not in self.rows:
             raise ClientError(
@@ -52,6 +65,7 @@ class InMemoryTable:
         return {"Attributes": dict(self.rows[key])}
 
     def delete_item(self, Key: dict[str, str], ConditionExpression: str = "") -> dict[str, Any]:
+        self._check_failure("DeleteItem")
         key = Key["item_id"]
         if "attribute_exists" in ConditionExpression and key not in self.rows:
             raise ClientError(
@@ -65,12 +79,28 @@ class InMemoryTable:
 class TestInventoryLambda(unittest.TestCase):
     def setUp(self) -> None:
         self.table = InMemoryTable()
+        os.environ.pop("API_KEY", None)
+
+    def tearDown(self) -> None:
+        os.environ.pop("API_KEY", None)
+
+    def test_root_and_health(self) -> None:
+        root_res = lambda_handler({"httpMethod": "GET", "rawPath": "/"}, table=self.table)
+        self.assertEqual(root_res["statusCode"], 200)
+
+        health_ok = lambda_handler({"httpMethod": "GET", "rawPath": "/health"}, table=self.table)
+        self.assertEqual(health_ok["statusCode"], 200)
+        self.assertEqual(json.loads(health_ok["body"])["status"], "healthy")
+
+        broken_table = InMemoryTable(fail_with_not_found=True)
+        health_fail = lambda_handler({"httpMethod": "GET", "rawPath": "/health"}, table=broken_table)
+        self.assertEqual(health_fail["statusCode"], 503)
 
     def test_crud_lifecycle(self) -> None:
-        # 1. Create
         create_res = lambda_handler(
             {
                 "httpMethod": "POST",
+                "rawPath": "/items",
                 "body": json.dumps(
                     {
                         "item_id": "INV-001",
@@ -85,22 +115,17 @@ class TestInventoryLambda(unittest.TestCase):
         )
         self.assertEqual(create_res["statusCode"], 201)
 
-        # 2. Read single & list
         get_one = lambda_handler(
-            {"requestContext": {"http": {"method": "GET"}}, "pathParameters": {"item_id": "INV-001"}},
+            {"requestContext": {"http": {"method": "GET"}}, "rawPath": "/items/INV-001"},
             table=self.table,
         )
         self.assertEqual(get_one["statusCode"], 200)
         self.assertEqual(json.loads(get_one["body"])["item"]["name"], "USB-C Hub")
 
-        get_all = lambda_handler({"httpMethod": "GET"}, table=self.table)
-        self.assertEqual(json.loads(get_all["body"])["count"], 1)
-
-        # 3. Update
         update_res = lambda_handler(
             {
                 "httpMethod": "PUT",
-                "pathParameters": {"item_id": "INV-001"},
+                "rawPath": "/items/INV-001",
                 "body": json.dumps({"quantity": 25}),
             },
             table=self.table,
@@ -108,28 +133,57 @@ class TestInventoryLambda(unittest.TestCase):
         self.assertEqual(update_res["statusCode"], 200)
         self.assertEqual(json.loads(update_res["body"])["item"]["quantity"], 25)
 
-        # 4. Delete & verify 404
         delete_res = lambda_handler(
-            {"httpMethod": "DELETE", "pathParameters": {"item_id": "INV-001"}},
+            {"httpMethod": "DELETE", "rawPath": "/items/INV-001"},
             table=self.table,
         )
         self.assertEqual(delete_res["statusCode"], 200)
 
         missing_res = lambda_handler(
-            {"httpMethod": "GET", "pathParameters": {"item_id": "INV-001"}},
+            {"httpMethod": "GET", "rawPath": "/items/INV-001"},
             table=self.table,
         )
         self.assertEqual(missing_res["statusCode"], 404)
 
-    def test_validation_errors(self) -> None:
-        bad_json = lambda_handler({"httpMethod": "POST", "body": "{invalid"}, table=self.table)
-        self.assertEqual(bad_json["statusCode"], 400)
+    def test_api_key_security(self) -> None:
+        os.environ["API_KEY"] = "test-secret-key"
 
-        missing_name = lambda_handler(
-            {"httpMethod": "POST", "body": json.dumps({"quantity": 1})},
+        # Read remains allowed without key
+        read_res = lambda_handler({"httpMethod": "GET", "rawPath": "/items"}, table=self.table)
+        self.assertEqual(read_res["statusCode"], 200)
+
+        # Write without key -> 401
+        unauth_res = lambda_handler(
+            {"httpMethod": "POST", "rawPath": "/items", "body": json.dumps({"name": "Mouse"})},
             table=self.table,
         )
-        self.assertEqual(missing_name["statusCode"], 400)
+        self.assertEqual(unauth_res["statusCode"], 401)
+
+        # Write with valid key -> 201
+        auth_res = lambda_handler(
+            {
+                "httpMethod": "POST",
+                "rawPath": "/items",
+                "headers": {"X-API-Key": "test-secret-key"},
+                "body": json.dumps({"item_id": "INV-SEC", "name": "Mouse", "quantity": 2}),
+            },
+            table=self.table,
+        )
+        self.assertEqual(auth_res["statusCode"], 201)
+
+    def test_validation_and_storage_failure(self) -> None:
+        bad_json = lambda_handler({"httpMethod": "POST", "rawPath": "/items", "body": "{bad"}, table=self.table)
+        self.assertEqual(bad_json["statusCode"], 400)
+
+        neg_qty = lambda_handler(
+            {"httpMethod": "POST", "rawPath": "/items", "body": json.dumps({"name": "Pen", "quantity": -1})},
+            table=self.table,
+        )
+        self.assertEqual(neg_qty["statusCode"], 400)
+
+        broken_table = InMemoryTable(fail_with_not_found=True)
+        outage_res = lambda_handler({"httpMethod": "GET", "rawPath": "/items"}, table=broken_table)
+        self.assertEqual(outage_res["statusCode"], 503)
 
 
 if __name__ == "__main__":

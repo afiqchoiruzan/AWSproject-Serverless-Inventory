@@ -1,0 +1,73 @@
+================================================================
+ AWS FINAL EVALUATION TEST OUTPUT (2026-12-05)
+ Endpoint: https://c5oymfcsbdrnwiwkdl6sazowxa0zccvx.lambda-url.us-east-1.on.aws
+ S3 Web  : http://inventory-ui-537942-2505.s3-website-us-east-1.amazonaws.com
+================================================================
+
+================================================================
+ 1. API FUNCTIONALITY & NEGATIVE TESTS
+================================================================
+--- GET /health ---
+{"status": "healthy", "database": "connected", "table": "InventoryItems", "timestamp": "2026-12-05T02:15:09.403946+00:00"}
+HTTP_STATUS:200
+
+--- POST /items (Create INV-100) ---
+{"message": "Item created", "item": {"item_id": "INV-100", "name": "Wireless Presenter", "category": "Accessories", "quantity": 8, "unit_price": 320000, "updated_at": "2026-12-05T02:15:09.561298+00:00"}}
+HTTP_STATUS:201
+
+--- POST /items (Duplicate ID -> Expect 409) ---
+{"error": "Item 'INV-100' already exists."}
+HTTP_STATUS:409
+
+--- POST /items (Negative Quantity -> Expect 400) ---
+{"error": "Fields 'quantity' and 'unit_price' must be >= 0."}
+HTTP_STATUS:400
+
+--- GET /items/INV-100 ---
+{"item": {"quantity": 8, "updated_at": "2026-12-05T02:15:09.561298+00:00", "unit_price": 320000, "category": "Accessories", "name": "Wireless Presenter", "item_id": "INV-100"}}
+HTTP_STATUS:200
+
+--- PUT /items/INV-100 (Update quantity -> 15) ---
+{"message": "Item updated", "item": {"category": "Accessories", "quantity": 15, "unit_price": 320000, "updated_at": "2026-12-05T02:15:10.702797+00:00", "item_id": "INV-100", "name": "Wireless Presenter"}}
+HTTP_STATUS:200
+
+================================================================
+ 2. DATA PERSISTENCE TEST (FORCE LAMBDA COLD START)
+================================================================
+Forcing Lambda container recycle via description update...
+--- GET /items/INV-100 AFTER LAMBDA RECYCLE (Expect 200 & quantity=15) ---
+{"item": {"category": "Accessories", "item_id": "INV-100", "name": "Wireless Presenter", "quantity": 15, "unit_price": 320000, "updated_at": "2026-12-05T02:15:10.702797+00:00"}}
+HTTP_STATUS:200
+
+================================================================
+ 3. SECURITY TESTS (AUTH 401 + S3 PUBLIC WRITE 403)
+================================================================
+--- POST /items WITHOUT X-API-Key (Expect 401 Unauthorized) ---
+{"error": "Unauthorized: valid X-API-Key header required."}
+HTTP_STATUS:401
+
+--- DELETE /items/INV-100 WITH WRONG X-API-Key (Expect 401 Unauthorized) ---
+{"error": "Unauthorized: valid X-API-Key header required."}
+HTTP_STATUS:401
+
+--- S3 Anonymous PUT to Public Bucket (Expect 403 Forbidden) ---
+S3_ANON_PUT_HTTP_STATUS:403
+
+================================================================
+ 4. FAILURE & RECOVERY TEST (TABLE MISCONFIGURATION -> 503 -> 200)
+================================================================
+[Step 4a] Simulating storage outage (TABLE_NAME=NonExistentTable)...
+--- GET /health DURING FAILURE (Expect 503 Unhealthy) ---
+{"status": "unhealthy", "database": "disconnected", "table": "NonExistentTable", "error_code": "ResourceNotFoundException"}
+HTTP_STATUS:503
+
+[Step 4b] Restoring configuration (TABLE_NAME=InventoryItems)...
+--- GET /health AFTER RECOVERY (transient 502 during Lambda env reload, then 200 OK) ---
+--- GET /items/INV-100 AFTER RECOVERY (Data Intact!) ---
+{"item": {"category": "Accessories", "item_id": "INV-100", "name": "Wireless Presenter", "quantity": 15, "unit_price": 320000, "updated_at": "2026-12-05T02:15:10.702797+00:00"}}
+HTTP_STATUS:200
+
+--- CLEANUP TEST ITEM (DELETE /items/INV-100) ---
+{"message": "Item 'INV-100' deleted."}
+HTTP_STATUS:200
+=== ALL 4 TEST SUITES COMPLETED ===

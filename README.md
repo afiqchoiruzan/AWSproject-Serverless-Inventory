@@ -6,7 +6,7 @@ Proyek individu akhir mata kuliah **Komputasi Awan**: perancangan arsitektur, de
 - **GitHub Repository:** https://github.com/afiqchoiruzan/AWSproject-Serverless-Inventory
 - **Use Case:** Inventory Management (`InventoryItem`)
 - **Chosen Track:** Track C — Serverless
-- **Video Demo (3–5 Menit):** *(Tambahkan link YouTube Unlisted / Google Drive publik di sini sebelum submit)*
+- **Video Demo (3–5 Menit):** [537942_MuhammadAfiqMirzaChoiruzan_CC.mp4 (Google Drive)](https://drive.google.com/file/d/15l9ZDdRYZsOZCXGxYAoO9EI_eGrbeY7b/view?usp=drivesdk)
 
 ---
 
